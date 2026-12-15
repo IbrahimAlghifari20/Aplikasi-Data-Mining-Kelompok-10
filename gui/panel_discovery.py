@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import tkinter as tk
+
+import pandas as pd
 from tkinter import filedialog, messagebox, ttk
 
 from engine.columns import LC
@@ -30,6 +32,14 @@ class PanelDiscovery(ttk.Frame):
         ttk.Radiobutton(bar, text="Inductive Miner", variable=self.algo, value="inductive",
                         command=self._on_algo_change).pack(side="left", padx=(0, 8))
 
+        ttk.Radiobutton(bar, text="Heuristics Miner", variable=self.algo, value="heuristics",
+                        command=self._on_algo_change).pack(side="left", padx=(0, 8))
+        ttk.Label(bar, text="Dependency:").pack(side="left")
+        self.dep = tk.StringVar(value="0.5")
+        self.ent_dep = ttk.Entry(bar, textvariable=self.dep, width=5)
+        self.ent_dep.pack(side="left", padx=(4, 10))
+        self._history = {}
+
         ttk.Label(bar, text="Noise threshold:").pack(side="left")
         self.noise = tk.StringVar(value="0.0")
         self.ent_noise = ttk.Entry(bar, textvariable=self.noise, width=6)
@@ -42,6 +52,7 @@ class PanelDiscovery(ttk.Frame):
         self.btn_run = ttk.Button(bar, text="Jalankan Discovery & Evaluasi", command=self.run)
         self.btn_run.pack(side="left")
         ttk.Button(bar, text="Reset", command=self.reset).pack(side="left", padx=6)
+        ttk.Button(bar, text="Perbandingan...", command=self.compare).pack(side="left")
 
         # --- Bar Kontrol Visualisasi
         vbar = ttk.Frame(self)
@@ -157,8 +168,10 @@ class PanelDiscovery(ttk.Frame):
     def _on_algo_change(self):
         is_ind = self.algo.get() == "inductive"
         self.ent_noise.config(state="normal" if is_ind else "disabled")
+        self.ent_dep.config(state="normal" if self.algo.get() == "heuristics" else "disabled")
 
     def on_data(self):
+        self._history.clear()
         self.reset()
         df = self.app.df
         has_lc = df is not None and LC in df.columns
@@ -213,6 +226,16 @@ class PanelDiscovery(ttk.Frame):
                 messagebox.showwarning("Parameter tidak valid", "Noise threshold harus di rentang 0.0 sampai 1.0.")
                 return
 
+        dep = 0.5
+        if algo == "heuristics":
+            try:
+                dep = float(self.dep.get().strip().replace(",", "."))
+            except ValueError:
+                dep = -1.0
+            if not 0.0 <= dep <= 1.0:
+                messagebox.showwarning("Parameter tidak valid", "Dependency threshold harus 0.0 sampai 1.0.")
+                return
+        name = {"alpha": "Alpha Miner", "inductive": "Inductive Miner", "heuristics": "Heuristics Miner"}[algo]
         only_c = self.only_complete.get()
         df = self.app.df
         desc = self.app.filter_spec.describe()
@@ -220,11 +243,11 @@ class PanelDiscovery(ttk.Frame):
 
         # Pastikan hasil sebelumnya dibersihkan sebelum eksekusi baru (anti stale data)
         self.reset()
-        self.lbl_status.config(text=f"Menjalankan {'Alpha Miner' if algo == 'alpha' else 'Inductive Miner'}...")
+        self.lbl_status.config(text=f"Menjalankan {name}...")
 
         def work():
             return discover_and_evaluate(
-                df, algorithm=algo, noise_threshold=nt, only_complete=only_c, subset_label=subset_label,
+                df, algorithm=algo, noise_threshold=nt, only_complete=only_c, subset_label=subset_label, dependency_threshold=dep,
             )
 
         def on_fail(err):
@@ -236,6 +259,7 @@ class PanelDiscovery(ttk.Frame):
 
     def _done(self, res: DiscoveryResult):
         self._result = res
+        self._history[(res.algorithm, str(res.parameters))] = res
         self._zoom = 1.0
         self._rebuild_scene()
         self._populate_metrics(res)
@@ -409,6 +433,32 @@ class PanelDiscovery(ttk.Frame):
         if path:
             petri_to_png(self._scene, path, scale=2.0)
             messagebox.showinfo("Ekspor PNG", f"Gambar Petri net disimpan ke:\n{path}")
+
+    def compare(self):
+        if not self._history:
+            messagebox.showinfo("Perbandingan", "Jalankan minimal satu algoritma dulu.")
+            return
+        table = pd.concat([r.to_summary_dataframe() for r in self._history.values()], ignore_index=True)
+        cols = ["algoritma", "parameter", "soundness", "fitness", "precision", "generalization",
+                "simplicity", "n_places", "n_transitions", "n_arcs", "waktu_discovery_detik"]
+        win = tk.Toplevel(self)
+        win.title("Perbandingan Algoritma")
+        win.geometry("1150x260")
+        tree = ttk.Treeview(win, columns=cols, show="headings")
+        for c in cols:
+            tree.heading(c, text=c)
+            tree.column(c, width=200 if c == "parameter" else 95)
+        for row in table[cols].itertuples(index=False):
+            tree.insert("", "end", values=list(row))
+        tree.pack(fill="both", expand=True, padx=8, pady=8)
+
+        def save():
+            path = filedialog.asksaveasfilename(parent=win, defaultextension=".csv", filetypes=[("CSV", "*.csv")],
+                                                initialfile="perbandingan_algoritma.csv")
+            if path:
+                table.to_csv(path, index=False, encoding="utf-8-sig")
+
+        ttk.Button(win, text="Ekspor CSV", command=save).pack(pady=(0, 8))
 
     def export_csv(self):
         if self._result is None:
