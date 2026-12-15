@@ -20,6 +20,7 @@ from engine.overview import activity_frequency, build_overview, case_table
 from .dialog_csv import CsvMappingDialog
 from .panel_discovery import PanelDiscovery
 from .panel_filter import PanelFilter
+from .panel_filter_adv import PanelFilterAdv
 from .panel_map import PanelMap
 from .panel_overview import PanelOverview
 from .panel_patterns import PanelPatterns
@@ -150,6 +151,8 @@ class App(tk.Tk):
         # 6. Filter
         self.panel_filter = PanelFilter(self.nb, self)
         self.nb.add(self.panel_filter, text="Filter")
+        self.panel_filter_adv = PanelFilterAdv(self.nb, self)
+        self.nb.add(self.panel_filter_adv, text="Filter Lanjutan")
 
         # 7. Analisis Pola & Kinerja (General-Purpose: Outcome/Endpoint, Rework & Resource, Sequence, Durasi)
         self.panel_patterns = PanelPatterns(self.nb, self)

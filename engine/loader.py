@@ -117,4 +117,6 @@ def load_xes(
         raise XesLoadError(" ".join(rep.errors))
 
     say("Menyiapkan data...")
-    return prepare_dataframe(raw), rep
+    out = prepare_dataframe(raw)
+    out.attrs["source_path"] = path
+    return out, rep

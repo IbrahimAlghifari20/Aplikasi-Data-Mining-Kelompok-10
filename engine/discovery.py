@@ -268,13 +268,14 @@ def discover_and_evaluate(
     only_complete: bool = False,
     subset_label: str = "Seluruh log aktif",
     progress: Optional[Callable[[str], None]] = None,
+    dependency_threshold: float = 0.5,
 ) -> DiscoveryResult:
     """Jalankan discovery (Alpha / Inductive) + cek soundness + 4 metrik kualitas PM4Py."""
     import pm4py
 
     say = progress or (lambda _m: None)
     algo = algorithm.strip().lower()
-    if algo not in ("alpha", "inductive"):
+    if algo not in ("alpha", "inductive", "heuristics"):
         raise ValueError(f"Algoritma tidak dikenal: '{algorithm}'. Gunakan 'alpha' atau 'inductive'.")
 
     say("Menyiapkan event log untuk discovery...")
@@ -291,6 +292,15 @@ def discover_and_evaluate(
         say("Menjalankan Alpha Miner (PM4Py)...")
         t0 = time.perf_counter()
         net, im, fm = pm4py.discover_petri_net_alpha(log_df)
+        discovery_sec = time.perf_counter() - t0
+    elif algo == "heuristics":
+        algo_label = "Heuristics Miner"
+        params = {"dependency_threshold": float(dependency_threshold)}
+        if only_complete:
+            params["only_complete"] = True
+        say("Menjalankan Heuristics Miner...")
+        t0 = time.perf_counter()
+        net, im, fm = pm4py.discover_petri_net_heuristics(log_df, dependency_threshold=float(dependency_threshold))
         discovery_sec = time.perf_counter() - t0
     else:
         nt = float(noise_threshold)

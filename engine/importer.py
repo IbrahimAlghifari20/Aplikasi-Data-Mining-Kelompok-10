@@ -7,6 +7,7 @@ from typing import Callable, Optional
 import pandas as pd
 
 from .columns import ACT, CASE, LC, RES, TS
+from .timezones import OFFSET_COL, offset_minutes
 from .loader import XesLoadError, prepare_dataframe, validate_dataframe
 
 TARGETS = (CASE, ACT, TS, RES, LC)
@@ -138,6 +139,7 @@ def load_csv(
     n_dropped = n_before - len(df)
     df[CASE] = df[CASE].astype(str)
     df[ACT] = df[ACT].astype(object).where(df[ACT].notna(), None)
+    offsets = df[TS].map(offset_minutes)
     df[TS] = _parse_ts(df[TS], ts_format, dayfirst)
 
     rep = validate_dataframe(df)
@@ -145,5 +147,6 @@ def load_csv(
         rep.warnings.append(f"{n_dropped} baris tanpa Case ID dibuang.")
     if not rep.ok:
         raise XesLoadError(" ".join(rep.errors))
+    df[OFFSET_COL] = offsets
     out = prepare_dataframe(df).sort_values([CASE, TS], kind="stable").reset_index(drop=True)
     return out, rep

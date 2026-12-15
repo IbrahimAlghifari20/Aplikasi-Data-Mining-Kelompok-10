@@ -33,7 +33,7 @@ class PanelFilter(ttk.Frame):
         self.v = {k: tk.StringVar() for k in ("d_from", "d_to", "dur_min", "dur_max", "ev_min", "ev_max", "topn")}
         grid = ttk.Frame(left)
         grid.pack(fill="x")
-        rows = [("Case dimulai dari (YYYY-MM-DD)", "d_from", "sampai", "d_to"),
+        rows = [("Case dimulai dari (YYYY-MM atau -DD)", "d_from", "sampai", "d_to"),
                 ("Durasi case min (hari)", "dur_min", "maks", "dur_max"),
                 ("Event per case min", "ev_min", "maks", "ev_max")]
         for i, (la, ka, lb, kb) in enumerate(rows):
@@ -99,6 +99,7 @@ class PanelFilter(ttk.Frame):
                 start_from=parse_date(self.v["d_from"].get()), start_to=parse_date(self.v["d_to"].get(), end=True),
                 min_days=_num(self.v["dur_min"].get()), max_days=_num(self.v["dur_max"].get()),
                 min_events=_num(self.v["ev_min"].get(), int), max_events=_num(self.v["ev_max"].get(), int),
+                **self.app.panel_filter_adv.values(),
                 activities=acts, act_mode=self.mode.get(),
                 top_variants=_num(self.v["topn"].get(), int) or None, variants=self._variants)
         except ValueError as e:
@@ -121,6 +122,7 @@ class PanelFilter(ttk.Frame):
         self.listbox.selection_clear(0, "end")
         self.mode.set("any")
         self.set_variants(())
+        self.app.panel_filter_adv.clear()
 
     def reset(self):
         self.clear_inputs()
@@ -130,6 +132,7 @@ class PanelFilter(ttk.Frame):
     # ----------------------------------------------------------------- data
     def on_data(self):
         """Dataset baru dimuat: isi daftar aktivitas dan kosongkan isian."""
+        self.app.panel_filter_adv.on_data()
         self.clear_inputs()
         self.listbox.delete(0, "end")
         df = self.app.df_full
